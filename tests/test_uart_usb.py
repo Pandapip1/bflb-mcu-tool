@@ -41,6 +41,11 @@ class UsbHelperTest(unittest.TestCase):
         port, device = self.connect(115200)
         self.assertEqual(self.read_mac(port), ("OK", MAC))
 
+    def test_sync_leaves_nothing_queued_at_2000000(self):
+        port, device = self.connect(2000000)
+        self.assertEqual(self.read_mac(port), ("OK", MAC))
+        self.assertEqual(device.replies, b"")
+
 
 if __name__ == "__main__":
     unittest.main()
