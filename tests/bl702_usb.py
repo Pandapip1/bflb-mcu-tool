@@ -13,6 +13,12 @@ The device model follows chips/bl702/eflash_loader/eflash_loader.elf:
   device answers "FL" 03 01. Otherwise the header gives the length, and once the whole
   command is in the ring it is popped and the ring is reset.
 
+Bl702UsbRom is the boot ROM's USB port, for which no code is available. It differs from
+the loader in one observed way: it takes OUT data per transfer, so bytes that end in a
+full 64-byte packet wait until a short packet ends the transfer. On a BL702 over macOS
+the ROM answered a 34-byte or a 600-byte sync but never a 64-byte one; its OK came only
+when the next write (the 22-byte reset request) ended the transfer.
+
 The link is the adversary: it delivers the first packet of each write at once and the rest
 only when the host writes again or drains (flush). A correct host works with this link;
 a host that relies on the link delivering a whole write before the device acts does not.
@@ -82,6 +88,29 @@ class Bl702UsbHelper(object):
             self.replies += b"OK" + len(MAC).to_bytes(2, "little") + MAC
         else:
             self.replies += b"OK"
+
+
+class Bl702UsbRom(Bl702UsbHelper):
+    BOOT_INFO = bytes.fromhex("0100020700000000931d04002d0004040000abd2121017a8")
+
+    def __init__(self):
+        super(Bl702UsbRom, self).__init__()
+        self.transfer = bytearray()
+
+    def accept(self, packet):
+        self.transfer += packet
+        if len(packet) == USB_PACKET:
+            return True
+        transfer = bytes(self.transfer)
+        self.transfer.clear()
+        return super(Bl702UsbRom, self).accept(transfer)
+
+    def _process(self, command):
+        if command[0] == 0x10:
+            self.commands.append(command)
+            self.replies += b"OK" + len(self.BOOT_INFO).to_bytes(2, "little") + self.BOOT_INFO
+        else:
+            super(Bl702UsbRom, self)._process(command)
 
 
 class SimUsbSerial(object):

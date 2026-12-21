@@ -227,7 +227,7 @@ class BflbUartPort(object):
 
     def _if_sync_len(self):
         if self.bl_usb_serial_check(self._device):
-            return USB_FS_BULK_PACKET_SIZE
+            return USB_FS_BULK_PACKET_SIZE - 1
         if self._chiptype == "bl702" or self._chiptype == "bl702l":
             return int(0.003 * self._baudrate / 10)
         return int(0.006 * self._baudrate / 10)
