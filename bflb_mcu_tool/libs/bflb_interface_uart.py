@@ -36,6 +36,8 @@ try:
 except ImportError:
     raise serial.serialutil.SerialException
 
+USB_FS_BULK_PACKET_SIZE = 64
+
 
 def task_retry(max_retry_count: int = 5, time_interval: int = 1):
     """
@@ -222,18 +224,23 @@ class BflbUartPort(object):
         except Exception as e:
             bflb_utils.printf("error: ", e)
 
+    def _if_sync_len(self):
+        if self.bl_usb_serial_check(self._device):
+            return USB_FS_BULK_PACKET_SIZE
+        if self._chiptype == "bl702" or self._chiptype == "bl702l":
+            return int(0.003 * self._baudrate / 10)
+        return int(0.006 * self._baudrate / 10)
+
     def if_set_602a0_download_fix(self, val):
         self._602a0_dln_fix = val
 
     def if_send_55(self):
         try:
+            sync_len = self._if_sync_len()
             while True:
                 if self._handshake_flag is True:
                     break
-                if self._chiptype == "bl702" or self._chiptype == "bl702l":
-                    self._ser.write(self._if_get_sync_bytes(int(0.003 * self._baudrate / 10)))
-                else:
-                    self._ser.write(self._if_get_sync_bytes(int(0.006 * self._baudrate / 10)))
+                self._ser.write(self._if_get_sync_bytes(sync_len))
         except Exception as e:
             bflb_utils.printf("error: ", e)
 
@@ -292,6 +299,7 @@ class BflbUartPort(object):
             try:
                 timeout = self._ser.timeout
                 blusbserialwriteflag = False
+                sync_len = self._if_sync_len()
                 if isp_timeout > 0:
                     wait_timeout = isp_timeout
                     self._ser.timeout = 0.1
@@ -310,10 +318,7 @@ class BflbUartPort(object):
                     self._ser.writeTimeout = 0.003
                     if self._handshake_flag is not True:
                         try:
-                            if self._chiptype == "bl702" or self._chiptype == "bl702l":
-                                self._ser.write(self._if_get_sync_bytes(int(0.003 * self._baudrate / 10)))
-                            else:
-                                self._ser.write(self._if_get_sync_bytes(int(0.006 * self._baudrate / 10)))
+                            self._ser.write(self._if_get_sync_bytes(sync_len))
                         except serial.serialutil.SerialTimeoutException:
                             pass
                     success, data = self.if_read(self._ser.in_waiting)
@@ -330,10 +335,7 @@ class BflbUartPort(object):
                     while time.time() - time_stamp < wait_timeout:
                         if self._handshake_flag is not True:
                             try:
-                                if self._chiptype == "bl702" or self._chiptype == "bl702l":
-                                    self._ser.write(self._if_get_sync_bytes(int(0.003 * self._baudrate / 10)))
-                                else:
-                                    self._ser.write(self._if_get_sync_bytes(int(0.006 * self._baudrate / 10)))
+                                self._ser.write(self._if_get_sync_bytes(sync_len))
                             except serial.serialutil.SerialTimeoutException:
                                 pass
                             # self.delay_m_second(2)
@@ -513,10 +515,7 @@ class BflbUartPort(object):
                         self._ser.timeout = 0.1
                     bflb_utils.printf("send sync")
                     # send keep 6ms, N*10/baudrate=0.01
-                    if self._chiptype == "bl702" or self._chiptype == "bl702l":
-                        self._ser.write(self._if_get_sync_bytes(int(0.003 * self._baudrate / 10)))
-                    else:
-                        self._ser.write(self._if_get_sync_bytes(int(0.006 * self._baudrate / 10)))
+                    self._ser.write(self._if_get_sync_bytes(sync_len))
                     if self._chipname == "bl808":
                         time.sleep(0.3)
                         self._ser.write(bflb_utils.hexstr_to_bytearray("5000080038F0002000000018"))
