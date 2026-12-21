@@ -46,6 +46,14 @@ class UsbHelperTest(unittest.TestCase):
         self.assertEqual(self.read_mac(port), ("OK", MAC))
         self.assertEqual(device.replies, b"")
 
+    def test_write_is_drained_before_the_ack_is_read(self):
+        port, device = self.connect(115200)
+        flash_write = command(0x31, (0x2000).to_bytes(4, "little") + bytes(range(256)) * 8)
+        self.assertEqual(len(flash_write), 2056)
+        port.if_write(flash_write)
+        self.assertEqual(port.if_deal_ack(), "OK")
+        self.assertEqual(device.commands[-1], flash_write)
+
 
 if __name__ == "__main__":
     unittest.main()

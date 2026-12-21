@@ -182,6 +182,7 @@ class BflbUartPort(object):
     def if_write(self, data_send):
         if self._ser:
             self._ser.write(data_send)
+            self._ser.flush()
 
     def if_raw_read(self):
         if self._ser:
