@@ -36,7 +36,7 @@ try:
 except ImportError:
     raise serial.serialutil.SerialException
 
-USB_FS_BULK_PACKET_SIZE = 64
+HANDSHAKE_SYNC_LEN = 4
 
 
 def task_retry(max_retry_count: int = 5, time_interval: int = 1):
@@ -227,7 +227,7 @@ class BflbUartPort(object):
 
     def _if_sync_len(self):
         if self.bl_usb_serial_check(self._device):
-            return USB_FS_BULK_PACKET_SIZE - 1
+            return HANDSHAKE_SYNC_LEN
         if self._chiptype == "bl702" or self._chiptype == "bl702l":
             return int(0.003 * self._baudrate / 10)
         return int(0.006 * self._baudrate / 10)
@@ -400,6 +400,7 @@ class BflbUartPort(object):
 
                 if self.bl_usb_serial_check(self._device) and boot_load:
                     blusbserialwriteflag = True
+                sync_unanswered = False
                 while shake_hand_retry > 0:
                     # cut of tx rx power and rst
                     if cutoff_time != 0 and blusbserialwriteflag is not True:
@@ -503,7 +504,7 @@ class BflbUartPort(object):
                             + str(shake_hand_delay / 1000.0)
                         )
                         """
-                    if blusbserialwriteflag:
+                    if blusbserialwriteflag and sync_unanswered:
                         self.bl_usb_serial_write(cutoff_time, reset_revert)
                     # clean buffer before start
                     bflb_utils.printf("clean buf")
@@ -545,6 +546,7 @@ class BflbUartPort(object):
                             time.sleep(3)
                     else:
                         bflb_utils.printf("retry")
+                    sync_unanswered = True
                     shake_hand_retry -= 1
                 self._ser.timeout = timeout
                 return "FL"
